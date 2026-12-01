@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#183B34">
+<title>Личный кабинет Клиента</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23183B34'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%23C2A36B' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='6' fill='none' stroke='%23C2A36B'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#183B34;--line:#2c5249;--line2:#47695f;--paper:#F3EEE3;--ink:#202B27;--rule:#d9d1bf;--muted:#5c6a62;
+  --brass:#C2A36B;--sage:#A9B7A2;--light:#E9E3D3;--stamp:#7D353A;
+  --serif:"Cormorant Garamond",Georgia,"Times New Roman",serif;
+  --sans:Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--light);font:400 16px/1.45 var(--sans);min-height:100vh;min-height:100dvh}
+body.lock{overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
+button:disabled{cursor:default}
+:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+[hidden]{display:none!important}
+#app,#sheet .in{max-width:460px;margin:0 auto;padding:22px 18px 120px}
+#sheet{position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:10}
+#sheet .in{padding-bottom:40px}
+
+.head{margin-bottom:20px}
+.org{font:400 12px/1.3 var(--mono);color:var(--sage)}
+.cab{font:600 31px/1.05 var(--serif);color:var(--brass);margin-top:4px}
+.lead{font-size:15px;color:var(--light);margin:14px 0}
+.msg{font:400 13px/1.4 var(--mono);color:#e7b3a6;min-height:20px;margin:12px 0}
+.empty{font-size:15px;color:var(--sage);margin:26px 0}
+
+.bar{height:3px;background:var(--line);position:relative;margin-top:8px}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--brass);transition:width .4s ease}
+.cl,.prog{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.cl span,.prog span{font:400 13px var(--mono);color:var(--sage)}
+.cl b{font:600 30px/1 var(--serif);color:var(--brass)}
+.prog b{font:500 13px var(--mono)}
+.prog .bar{flex-basis:100%}
+.prog{margin-bottom:16px}
+
+.steps{margin-top:18px;border-top:1px solid var(--line2)}
+.step{display:flex;justify-content:space-between;align-items:baseline;gap:12px;width:100%;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}
+.step b{font:400 12.5px var(--mono);color:var(--sage);white-space:nowrap}
+button.step:not(:disabled) b{color:var(--brass);text-decoration:underline;text-underline-offset:3px}
+
+.sec{margin-top:28px}
+.sec h3{font:600 23px/1.1 var(--serif);color:var(--brass);display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:1px solid var(--line2);padding-bottom:7px}
+.sec h3 span{font:400 12px var(--mono);color:var(--sage)}
+.rec{display:grid;grid-template-columns:40px 1fr auto;gap:8px;width:100%;padding:12px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.rec .n,.rec .p{font:400 12px var(--mono);color:var(--sage);white-space:nowrap}
+.rec .t{font-size:15.5px;line-height:1.3;overflow-wrap:anywhere}
+.rec .tg{display:block}
+.tag{display:inline-block;font:400 11px/1.3 var(--mono);font-style:normal;border:1px solid var(--line2);color:var(--sage);border-radius:2px;padding:2px 6px;margin:6px 6px 0 0}
+.tag.gold{border-color:var(--brass);color:var(--brass)}
+.tag.done{border-color:#b0575c;color:#e7b3a6}
+.dropped{margin-top:28px}
+.dropped summary{font:400 13px var(--mono);color:var(--sage);cursor:pointer;padding:8px 0}
+.dropped .t{color:var(--sage)}
+.foot{display:flex;gap:22px;margin-top:30px}
+.log{list-style:none;padding:0}
+.log li{display:grid;grid-template-columns:86px 1fr;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px;line-height:1.35;overflow-wrap:anywhere}
+.log time{font:400 12px var(--mono);color:var(--sage)}
+
+.card{background:var(--paper);color:var(--ink);border-radius:3px;padding:20px 18px 22px;box-shadow:0 10px 24px rgba(0,0,0,.35);position:relative;overflow:hidden}
+.card:has(.stamp:not(.mid)){padding-bottom:124px}
+#rcard{min-height:268px}
+.card.mini{padding:12px 16px 14px;box-shadow:none;margin-bottom:6px}
+.card .num{font:400 12px var(--mono);color:var(--muted)}
+.card h2{font:600 30px/1.08 var(--serif);margin:6px 0 14px;overflow-wrap:anywhere}
+.card p{font-size:15px;margin-top:10px}
+.card ol{font-size:15px;margin:10px 0 0;padding-left:22px}
+.card li{margin-top:6px}
+.row{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--rule);font:400 13px var(--mono);padding:8px 0}
+.row.first{border-top:0;padding-top:2px}
+.row b{font-weight:500;text-align:right}
+.card p.note{border-left:2px solid var(--brass);padding-left:10px;font-size:14.5px;margin-top:12px;overflow-wrap:anywhere}
+.who{font:400 11.5px var(--mono);color:var(--muted);margin:4px 0 0 12px}
+
+.stamp{--t:rotate(-14deg);position:absolute;width:118px;height:118px;right:12px;bottom:10px;color:var(--stamp);transform:var(--t);opacity:.9;pointer-events:none;font-family:Georgia,"Times New Roman",serif}
+.stamp.mid{--t:translate(-50%,-50%) rotate(-14deg);left:50%;top:50%;right:auto;bottom:auto;width:156px;height:156px}
+.stamp.hit{animation:hit .42s cubic-bezier(.2,.9,.3,1.15) both}
+@keyframes hit{0%{transform:var(--t) scale(2.2);opacity:0}55%{opacity:1}100%{transform:var(--t) scale(1);opacity:.9}}
+.card.out-r{animation:outr .3s ease-in .5s forwards}
+.card.out-l{animation:outl .3s ease-in .5s forwards}
+@keyframes outr{to{transform:translateX(70px) rotate(3deg);opacity:0}}
+@keyframes outl{to{transform:translateX(-70px) rotate(-3deg);opacity:0}}
+
+.btn{display:block;width:100%;padding:14px 10px;border:1px solid var(--line2);border-radius:3px;text-align:center;font-weight:600;font-size:15px;line-height:1.2}
+.btn.pri{background:var(--brass);color:#17302a;border-color:var(--brass);font-weight:700}
+.btn.ghost{border-color:transparent;color:var(--sage);font-weight:500;margin-top:6px}
+.btn:disabled{opacity:.45}
+.btn:active:not(:disabled){transform:translateY(1px)}
+form .btn.pri{margin-top:18px}
+.acts{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:8px;margin-top:16px}
+.acts.two{grid-template-columns:1fr 1.25fr}
+.sub{display:flex;justify-content:space-between;gap:16px;margin-top:10px}
+.link{font:400 13px var(--mono);color:var(--sage);text-decoration:underline;text-underline-offset:3px;padding:8px 0}
+.dock{position:fixed;left:0;right:0;bottom:0;background:linear-gradient(rgba(24,59,52,0),var(--bg) 38%);padding:30px 18px calc(16px + env(safe-area-inset-bottom));pointer-events:none}
+.dock .btn{max-width:424px;margin:0 auto;pointer-events:auto;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+
+.f{display:block;margin-top:18px}
+.f>span,.flab{display:block;font:400 12px/1.35 var(--mono);color:var(--sage);margin-bottom:7px}
+.i{display:block;width:100%;background:var(--paper);color:var(--ink);border:0;border-radius:3px;padding:12px;font:500 16px/1.35 var(--sans)}
+textarea.i{resize:vertical;min-height:72px}
+.i.pin{font:500 26px var(--mono);letter-spacing:.5em;text-align:center;-webkit-text-security:disc}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{position:relative}
+.chips input{position:absolute;inset:0;opacity:0;margin:0}
+.chips label span,.chip{display:block;padding:8px 12px;border:1px solid var(--line2);border-radius:3px;font-size:14px;line-height:1.2}
+.chips input:checked+span,.chip.on{background:var(--brass);border-color:var(--brass);color:#17302a;font-weight:700}
+.chips input:focus-visible+span{outline:2px solid var(--brass);outline-offset:2px}
+.filt{margin-top:20px}
+.hint{font:italic 500 21px/1.2 var(--serif);color:var(--light);margin-top:16px}
+.tick{display:grid;grid-template-columns:24px 1fr;gap:12px;align-items:start;margin-top:20px;padding:12px;border:1px solid var(--brass);border-radius:3px}
+.tick input{width:22px;height:22px;accent-color:var(--brass);margin:1px 0 0}
+.tick b{display:block;color:var(--brass);font-weight:600}
+.tick small{display:block;font-size:13px;color:var(--sage);margin-top:2px}
+.tick.off{border-color:var(--line2)}
+.tick.off b{color:var(--sage)}
+
+#toast{position:fixed;left:18px;right:18px;bottom:96px;max-width:424px;margin:0 auto;background:var(--paper);color:var(--ink);padding:12px 14px;border-radius:3px;border-left:3px solid var(--stamp);font-size:14px;z-index:20;box-shadow:0 8px 20px rgba(0,0,0,.4)}
+
+/* Must stay after the `font` shorthands above: the shorthand resets numeric variants. */
+.cab,.cl b,.card h2,.sec h3,.hint{font-variant-numeric:lining-nums}
+
+@media (prefers-reduced-motion:reduce){
+  .stamp.hit,.card.out-r,.card.out-l{animation-duration:.01ms;animation-delay:0s}
+  .bar i{transition:none}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="sheet" hidden></div>
+<div id="toast" role="status" hidden></div>
+<noscript>Для работы кабинета нужен JavaScript.</noscript>
+<script>
+'use strict';
+// Registry endpoint (Google Apps Script web app). Empty value = local demo over Code.gs + mock.js.
+const API_URL = 'https://script.google.com/macros/s/AKfycbytVDf23_gH4uf0tiQtkC7sqZoIpsIW10aDmBPvL1RIugkWoktcsmRAV1UwzGYrmHH9Gw/exec';
+
+const ST = { review: 'На ревизии', book: 'В Книге', drop: 'Списано' };
+const WORK = { accepted: 'Принято в работу', done: 'Исполнено' };
+const ERR = {
+  limit: 'В Книге нет свободных мест. Сначала спишите одну из записей.',
+  tickets: 'Все три билета выданы. Снимите билет с другой записи.',
+  title: 'Опишите желание.',
+  section: 'Выберите раздел.',
+  locked: 'Слишком много попыток входа. Повторите через 10 минут.',
+  server: 'Реестр временно недоступен. Повторите позже.'
+};
+const S = {
+  pin: '', role: '', name: '', signed: '', limit: 100, tickets: 3, sections: [], wishes: [], log: [],
+  view: 'gate', gateMsg: '', later: [], last: '', filter: 'book', anim: false, signedNow: false, hintIdx: 0, lastSection: ''
+};
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode: the cabinet works without storage */ } },
+  del(k) { try { localStorage.removeItem(k); } catch (e) { /* same as above */ } }
+};
+
+/* ---------- helpers ---------- */
+const $ = (sel, root) => (root || document).querySelector(sel);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const digits = v => String(v == null ? '' : v).replace(/\D/g, '');
+const group = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+const money = p => (p === '' || p == null ? 'бесценно' : group(p) + '\u00a0руб.');
+const oneLine = v => String(v).replace(/\s+/g, ' ').trim();
+const day = s => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(s || ''); return m ? `${m[3]}.${m[2]}.${m[1]}` : ''; };
+const dayTime = s => { const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d)/.exec(s || ''); return m ? `${m[3]}.${m[2]} ${m[4]}` : String(s || ''); };
+
+let stampSeq = 0;
+function stamp(word, cls) {
+  const id = 'sp' + (++stampSeq);
+  return `<svg class="stamp ${cls || ''}" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="56" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="60" cy="60" r="37" fill="none" stroke="currentColor" stroke-width="1.2"/><path id="${id}" d="M14,60 a46,46 0 1,1 92,0 a46,46 0 1,1 -92,0" fill="none"/><text font-size="9" letter-spacing="1.1" fill="currentColor"><textPath href="#${id}">ООО «ЗДОРОВЫЕ ОТНОШЕНИЯ» * МОСКВА * 2026 *</textPath></text><text x="60" y="64" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">${word}</text></svg>`;
+}
+
+/* ---------- state ---------- */
+function applyState(r) {
+  for (const k of ['role', 'name', 'signed', 'limit', 'tickets', 'sections', 'wishes', 'log']) S[k] = r[k];
+}
+const byId = id => S.wishes.find(w => w.id === id);
+const inBook = () => S.wishes.filter(w => w.state === ST.book).sort((a, b) => a.num - b.num);
+const olds = () => S.wishes.filter(w => w.old !== '');
+const ticketsUsed = () => S.wishes.filter(w => w.state === ST.book && w.ticket).length;
+const nextNum = () => S.wishes.reduce((m, w) => Math.max(m, Number(w.num) || 0), 0) + 1;
+const homeView = () => (S.role === 'exec' ? 'exec' : 'home');
+const startView = () => (S.role === 'exec' ? 'exec' : store.get('noticed') ? 'home' : 'notice');
+// Records waiting for a decision; the ones postponed with "Решу позже" go to the end.
+function queue() {
+  const r = S.wishes.filter(w => w.state === ST.review);
+  return r.filter(w => !S.later.includes(w.id)).concat(S.later.map(id => r.find(w => w.id === id)).filter(Boolean));
+}
+
+/* ---------- registry API ---------- */
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = resolve; s.onerror = () => reject(new Error('failed to load ' + src));
+    document.head.appendChild(s);
+  });
+}
+async function call(payload) {
+  if (!API_URL) {
+    if (!window.mockApi) throw new Error('registry is not connected');
+    return window.mockApi(payload);
+  }
+  // A string body is sent as text/plain, which keeps the request "simple" (no CORS preflight).
+  const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify(payload) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+// Writes go out one at a time; the screen is updated at once and synced with the registry when the queue is empty.
+let chain = Promise.resolve(), pending = 0;
+function send(payload, optimistic) {
+  if (optimistic) { optimistic(); render(); }
+  pending++;
+  const p = chain.then(() => call(Object.assign({ pin: S.pin }, payload)));
+  chain = p.then(r => { pending--; settle(r); }, err => { pending--; console.error(err); settle(null); });
+  return p.catch(() => null);
+}
+function settle(r) {
+  if (r && r.ok) { if (!pending) { applyState(r); render(); } return; }
+  if (r && r.err === 'pin') { logout(); return; }
+  toast(r ? ERR[r.err] || 'Запрос не принят.' : 'Не сохранилось. Проверьте связь и повторите.');
+  if (!pending) refresh();
+}
+async function refresh() {
+  try {
+    const r = await call({ a: 'load', pin: S.pin });
+    if (r.ok) { if (!pending) { applyState(r); render(); } return true; }
+    if (r.err === 'pin') logout();
+  } catch (err) {
+    console.error(err);
+    toast('Нет связи с реестром.');
+  }
+  return false;
+}
+async function login(pin, silent) {
+  if (pin.length !== 4) { S.gateMsg = 'Код состоит из четырех цифр.'; render(); return; }
+  S.gateMsg = silent ? 'Открываем кабинет...' : 'Проверяем код...'; render();
+  try {
+    const r = await call({ a: 'load', pin });
+    if (r.ok) {
+      S.pin = pin; S.gateMsg = ''; store.set('pin', pin);
+      applyState(r); go(startView());
+      return;
+    }
+    store.del('pin');
+    S.gateMsg = r.err === 'pin' ? (silent ? '' : 'Код не подошел. Проверьте Уведомление.') : ERR[r.err] || 'Вход не выполнен.';
+  } catch (err) {
+    console.error(err);
+    S.gateMsg = 'Нет связи с реестром. Повторите попытку.';
+  }
+  render();
+}
+function logout() {
+  store.del('pin');
+  Object.assign(S, { pin: '', role: '', wishes: [], log: [], gateMsg: '', later: [], last: '' });
+  closeSheet(); go('gate');
+}
+
+/* ---------- rendering ---------- */
+function render() {
+  if (S.anim) return;
+  $('#app').innerHTML = VIEW[S.view]();
+}
+function go(view) { S.view = view; render(); window.scrollTo(0, 0); }
+function openSheet(html) {
+  const el = $('#sheet');
+  el.innerHTML = `<div class="in">${html}</div>`;
+  el.hidden = false; el.scrollTop = 0;
+  document.body.classList.add('lock');
+}
+function closeSheet() {
+  const el = $('#sheet');
+  el.hidden = true; el.innerHTML = '';
+  document.body.classList.remove('lock');
+}
+let toastTimer;
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg; el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 4200);
+}
+
+const head = title => `<header class="head"><div class="org">ООО «Здоровые отношения»</div><h1 class="cab">${title}</h1></header>`;
+const foot = () => '<footer class="foot"><button class="link" data-act="refresh">Обновить</button><button class="link" data-act="logout">Выйти</button></footer>';
+const bar = share => `<div class="bar"><i style="width:${Math.max(0, Math.min(100, share * 100))}%"></i></div>`;
+const signedText = () => (S.signed ? 'подписан ' + day(S.signed) : 'не подписан');
+function tags(w) {
+  return (w.ticket ? '<i class="tag gold">Золотой билет</i>' : '')
+    + (w.work === WORK.accepted ? '<i class="tag">Принято в работу</i>' : '')
+    + (w.work === WORK.done ? '<i class="tag done">Исполнено</i>' : '');
+}
+function rec(w) {
+  const t = tags(w);
+  const n = w.state === ST.book ? '№' + w.num : w.old !== '' ? '№' + w.old : '';
+  return `<button class="rec" data-act="open" data-id="${esc(w.id)}"><span class="n">${n}</span><span class="t">${esc(w.title)}${t ? `<span class="tg">${t}</span>` : ''}</span><span class="p">${money(w.price)}</span></button>`;
+}
+function bySections(list) {
+  const known = S.sections.map(s => s.name);
+  const groups = S.sections.map(s => ({ name: s.name, items: list.filter(w => w.section === s.name) }));
+  groups.push({ name: 'Без раздела', items: list.filter(w => !known.includes(w.section)) });
+  return groups.filter(g => g.items.length)
+    .map(g => `<section class="sec"><h3>${esc(g.name)}<span>${g.items.length}</span></h3>${g.items.map(rec).join('')}</section>`).join('');
+}
+const cardTitle = w => (w.state === ST.book ? 'Запись №' + w.num : 'Прежняя Книга, запись №' + w.old);
+const execNoteHtml = w => (w.execNote ? `<p class="note">${esc(w.execNote)}</p><div class="who">пометка исполнителя</div>` : '');
+
+const VIEW = {
+  gate: () => `<main>${head('Личный кабинет Клиента')}
+    <p class="lead">Вход по коду доступа. Код указан в Уведомлении.</p>
+    <form data-form="pin" autocomplete="off">
+      <label class="f"><span>Код доступа</span><input class="i pin" name="pin" type="text" inputmode="numeric" maxlength="4" autocomplete="off" required></label>
+      <button class="btn pri" type="submit">Войти</button>
+    </form>
+    <p class="msg" role="alert">${esc(S.gateMsg)}</p></main>`,
+
+  notice: () => {
+    const n = queue().length;
+    return `<main>${head('Личный кабинет Клиента')}
+    <article class="card">
+      <div class="num">Уведомление №1</div>
+      <h2>Срок действия Книги истек</h2>
+      <p>${esc(S.name)}, срок действия Книги «100 артефактов и желаний» истек в октябре 2026 года. Обязательства по ней закрыты отчетом от 29.10.2026.</p>
+      <p>Чтобы Компания продолжила исполнять желания, пройдите перерегистрацию:</p>
+      <ol>
+        ${n ? `<li>Проведите ревизию. Записей прежней Книги, которые ждут решения: ${n}. Каждую можно оставить, изменить или списать.</li>` : ''}
+        <li>Внесите новые желания. Всего в Книге ${S.limit} мест.</li>
+        <li>Подпишите договор.</li>
+      </ol>
+      <p>Спешить некуда. Книга действует три года, заполнять ее можно частями и пополнять в любой момент.</p>
+      ${stamp('Вручено')}
+    </article>
+    <div class="dock"><button class="btn pri" data-act="start">Начать перерегистрацию</button></div></main>`;
+  },
+
+  home: () => {
+    const b = inBook(), q = queue().length, total = olds().length, full = b.length >= S.limit;
+    const dropped = S.wishes.filter(w => w.state === ST.drop);
+    return `<main>${head('Личный кабинет Клиента')}
+    <section><div class="cl"><span>В новой Книге</span><b>${b.length} из ${S.limit}</b></div>${bar(b.length / S.limit)}</section>
+    <section class="steps">
+      ${total ? `<button class="step" data-act="review" ${q ? '' : 'disabled'}><span>Ревизия прежней Книги</span><b>${q ? `решено ${total - q} из ${total}` : 'проведена'}</b></button>` : ''}
+      <div class="step"><span>Золотые билеты</span><b>выдано ${ticketsUsed()} из ${S.tickets}</b></div>
+      <button class="step" data-act="sign"><span>Договор</span><b>${signedText()}</b></button>
+    </section>
+    ${b.length ? bySections(b) : '<p class="empty">В Книге пока нет записей. Начните с ревизии прежней Книги или внесите первое желание.</p>'}
+    ${dropped.length ? `<details class="dropped"><summary>Списанные записи: ${dropped.length}</summary>${dropped.map(w => `<div class="rec"><span class="n"></span><span class="t">${esc(w.title)}</span><button class="link" data-act="restore" data-id="${esc(w.id)}">Вернуть</button></div>`).join('')}</details>` : ''}
+    ${foot()}
+    <div class="dock"><button class="btn pri" data-act="add" ${full ? 'disabled' : ''}>${full ? 'В Книге нет свободных мест' : 'Внести желание'}</button></div></main>`;
+  },
+
+  review: () => {
+    const q = queue(), total = olds().length, done = total - q.length;
+    const undo = S.last ? '<button class="link" data-act="rundo">Вернуть предыдущую</button>' : '';
+    if (!q.length) {
+      const kept = olds().filter(w => w.state === ST.book).length;
+      return `<main>${head('Личный кабинет Клиента')}
+      <article class="card">
+        <div class="num">Акт ревизии</div><h2>Ревизия проведена</h2>
+        <div class="row"><span>Оставлено в Книге</span><b>${kept}</b></div>
+        <div class="row"><span>Списано</span><b>${total - kept}</b></div>
+        <div class="row"><span>Свободных мест</span><b>${S.limit - inBook().length}</b></div>
+        <p>Самое время внести новые желания.</p>
+        ${stamp('Проведено')}
+      </article>
+      <div class="acts two"><button class="btn" data-act="home">В кабинет</button><button class="btn pri" data-act="add">Внести желание</button></div>
+      <div class="sub">${undo}</div></main>`;
+    }
+    const w = q[0];
+    return `<main>${head('Личный кабинет Клиента')}
+    <div class="prog"><span>Ревизия прежней Книги</span><b>${done + 1} из ${total}</b>${bar(done / total)}</div>
+    <article class="card" id="rcard">
+      <div class="num">Прежняя Книга, запись №${esc(w.old)}</div>
+      <h2>${esc(w.title)}</h2>
+      <div class="row"><span>Смета</span><b>${money(w.price)}</b></div>
+      <div class="row"><span>Раздел</span><b>${esc(w.section)}</b></div>
+      ${execNoteHtml(w)}
+    </article>
+    <div class="acts"><button class="btn" data-act="rdrop">Списать</button><button class="btn" data-act="redit">Изменить</button><button class="btn pri" data-act="rkeep">Оставить</button></div>
+    <div class="sub"><button class="link" data-act="rlater">Решу позже</button>${undo}</div>
+    <div class="sub"><button class="link" data-act="home">В кабинет</button></div></main>`;
+  },
+
+  sign: () => {
+    const n = inBook().length;
+    return `<main>${head('Личный кабинет Клиента')}
+    <article class="card">
+      <div class="num">Договор №2</div><h2>Об исполнении желаний</h2>
+      <p>Клиент передает, а Компания принимает в работу Книгу желаний. Записей на сегодня: ${n}.</p>
+      <ol>
+        <li>Книга действует три года.</li>
+        <li>Сроков исполнения нет. Исполнитель сам выбирает, что и когда исполнить. Просрочек не бывает.</li>
+        <li>Клиент вправе пополнять Книгу до ${S.limit} записей, менять и списывать записи в любой момент.</li>
+        <li>Три золотых билета отмечают самое желанное. Билет можно переложить на другую запись.</li>
+        <li>Клиент обязуется радоваться. Компания обязуется стараться.</li>
+        <li>Споры решаются объятиями. Юристы предупреждены.</li>
+      </ol>
+      ${S.signed ? `<div class="row" style="margin-top:14px"><span>Подписан Клиентом</span><b>${day(S.signed)}</b></div>${stamp('Подписано', S.signedNow ? 'hit' : '')}` : ''}
+    </article>
+    ${S.signed
+      ? '<p class="lead">Договор действует. Книгу можно дополнять дальше.</p><button class="btn" data-act="home">В кабинет</button>'
+      : `<p class="lead">Подписать можно сейчас, а дополнять Книгу потом.</p>
+         <div class="acts two"><button class="btn" data-act="home">В кабинет</button><button class="btn pri" data-act="dosign" ${n ? '' : 'disabled'}>Подписать договор</button></div>
+         ${n ? '' : '<p class="msg">Сначала внесите в Книгу хотя бы одну запись.</p>'}`}
+    </main>`;
+  },
+
+  exec: () => {
+    const b = inBook();
+    const F = {
+      book: ['В Книге', b],
+      ticket: ['Билеты', b.filter(w => w.ticket)],
+      work: ['В работе', b.filter(w => w.work === WORK.accepted)],
+      done: ['Исполнено', b.filter(w => w.work === WORK.done)],
+      review: ['На ревизии', S.wishes.filter(w => w.state === ST.review)],
+      drop: ['Списано', S.wishes.filter(w => w.state === ST.drop)]
+    };
+    const list = F[S.filter][1];
+    const body = !list.length ? '<p class="empty">Записей нет.</p>'
+      : S.filter === 'book' ? bySections(list) : `<section class="sec">${list.map(rec).join('')}</section>`;
+    const log = S.log.slice().reverse().map(l => `<li><time>${esc(dayTime(l.when))}</time><span>${esc(l.who)}: ${esc(l.what)}${l.rec ? ' «' + esc(l.rec) + '»' : ''}</span></li>`).join('');
+    return `<main>${head('Кабинет исполнителя')}
+    <section><div class="cl"><span>В Книге Клиента</span><b>${b.length} из ${S.limit}</b></div>${bar(b.length / S.limit)}</section>
+    <section class="steps"><div class="step"><span>Договор</span><b>${signedText()}</b></div></section>
+    <div class="chips filt">${Object.keys(F).map(k => `<button class="chip ${k === S.filter ? 'on' : ''}" data-act="filter" data-f="${k}">${F[k][0]} ${F[k][1].length}</button>`).join('')}</div>
+    ${body}
+    <section class="sec"><h3>Журнал<span>последние действия</span></h3>${log ? `<ol class="log">${log}</ol>` : '<p class="empty">Пока пусто.</p>'}</section>
+    ${foot()}</main>`;
+  }
+};
+
+/* ---------- sheets (forms) ---------- */
+function openForm(w, keep) {
+  const has = !!(w && w.ticket), free = S.tickets - ticketsUsed(), canTicket = has || free > 0;
+  const sec = w ? w.section : S.lastSection || (S.sections[0] && S.sections[0].name);
+  S.hintIdx = 0;
+  openSheet(`
+    <header class="head"><div class="org">${w ? cardTitle(w) : 'Новая запись'}</div><h1 class="cab">${w ? 'Изменить запись' : 'Внести желание'}</h1></header>
+    ${w && (w.work || w.execNote) ? `<article class="card mini">${w.work ? `<div class="row first"><span>Статус</span><b>${esc(w.work)}</b></div>` : ''}${execNoteHtml(w)}</article>` : ''}
+    <form data-form="wish" data-id="${w ? esc(w.id) : ''}" data-keep="${keep ? '1' : ''}" novalidate>
+      <div class="f"><span class="flab">Раздел</span><div class="chips">${S.sections.map(s => `<label><input type="radio" name="section" value="${esc(s.name)}" ${s.name === sec ? 'checked' : ''}><span>${esc(s.name)}</span></label>`).join('')}</div></div>
+      ${w ? '' : '<p class="hint" id="hint"></p><button type="button" class="link" data-act="hint">Другой вопрос</button>'}
+      <label class="f"><span>Желание</span><textarea class="i" name="title" maxlength="200" rows="2">${w ? esc(w.title) : ''}</textarea></label>
+      <label class="f"><span>Смета, руб. Пустое поле означает «бесценно»</span><input class="i" name="price" type="text" inputmode="numeric" autocomplete="off" value="${w && w.price !== '' ? group(w.price) : ''}"></label>
+      <label class="f"><span>Пояснение для исполнителя, по желанию</span><textarea class="i" name="note" maxlength="500" rows="2">${w ? esc(w.note) : ''}</textarea></label>
+      <label class="tick ${canTicket ? '' : 'off'}"><input type="checkbox" name="ticket" ${has ? 'checked' : ''} ${canTicket ? '' : 'disabled'}><span><b>Золотой билет</b><small>${canTicket ? `Отметка «хочу сильнее всего». Свободно билетов: ${free} из ${S.tickets}.` : 'Все три билета выданы. Чтобы переложить билет, снимите его с другой записи.'}</small></span></label>
+      <p class="msg" role="alert" id="fmsg"></p>
+      <button class="btn pri" type="submit">${w ? (keep ? 'Сохранить и оставить в Книге' : 'Сохранить') : 'Внести в Книгу'}</button>
+      ${w && w.state === ST.book ? `<button class="btn ghost" type="button" data-act="dropone" data-id="${esc(w.id)}">Списать запись</button>` : ''}
+      <button class="btn ghost" type="button" data-act="close">Отмена</button>
+    </form>`);
+  showHint();
+}
+function showHint() {
+  const el = $('#hint');
+  if (!el) return;
+  const name = new FormData(el.closest('form')).get('section');
+  const s = S.sections.find(x => x.name === name);
+  const hints = s ? s.hints : [];
+  el.textContent = hints.length ? hints[S.hintIdx % hints.length] : '';
+  el.hidden = !hints.length;
+  el.nextElementSibling.hidden = hints.length < 2;
+}
+function addedSheet(w) {
+  openSheet(`
+    <header class="head"><div class="org">Новая запись</div><h1 class="cab">Внесено в Книгу</h1></header>
+    <article class="card">
+      <div class="num">Запись №${esc(w.num)}</div><h2>${esc(w.title)}</h2>
+      <div class="row"><span>Смета</span><b>${money(w.price)}</b></div>
+      <div class="row"><span>Раздел</span><b>${esc(w.section)}</b></div>
+      <div class="row"><span>В Книге</span><b>${inBook().length} из ${S.limit}</b></div>
+      ${stamp('Внесено', 'hit')}
+    </article>
+    <div class="acts two"><button class="btn" data-act="close">В кабинет</button><button class="btn pri" data-act="add">Внести еще</button></div>`);
+}
+function openExec(w) {
+  const works = [['', 'Без статуса'], [WORK.accepted, WORK.accepted], [WORK.done, WORK.done]];
+  openSheet(`
+    <header class="head"><div class="org">${cardTitle(w)}</div><h1 class="cab">Карточка записи</h1></header>
+    <article class="card">
+      <h2>${esc(w.title)}</h2>
+      <div class="row"><span>Смета</span><b>${money(w.price)}</b></div>
+      <div class="row"><span>Раздел</span><b>${esc(w.section)}</b></div>
+      <div class="row"><span>Состояние</span><b>${esc(w.state)}</b></div>
+      ${w.ticket ? '<div class="row"><span>Приоритет</span><b>золотой билет</b></div>' : ''}
+      <div class="row"><span>Изменено</span><b>${day(w.updated)}</b></div>
+      ${w.note ? `<p class="note">${esc(w.note)}</p><div class="who">пояснение Клиента</div>` : ''}
+    </article>
+    <form data-form="exec" data-id="${esc(w.id)}">
+      <div class="f"><span class="flab">Статус, виден Клиенту</span><div class="chips">${works.map(([v, t]) => `<label><input type="radio" name="work" value="${v}" ${w.work === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></div>
+      <label class="f"><span>Пометка исполнителя, видна Клиенту</span><textarea class="i" name="execNote" maxlength="500" rows="3">${esc(w.execNote)}</textarea></label>
+      <button class="btn pri" type="submit">Сохранить</button>
+      <button class="btn ghost" type="button" data-act="close">Отмена</button>
+    </form>`);
+}
+
+/* ---------- actions ---------- */
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function decide(state) {
+  const w = queue()[0];
+  if (!w || S.anim) return;
+  if (state === ST.book && inBook().length >= S.limit) { toast(ERR.limit); return; }
+  const card = $('#rcard');
+  card.insertAdjacentHTML('beforeend', stamp(state === ST.book ? 'Сохранено' : 'Списано', 'hit mid'));
+  card.classList.add(state === ST.book ? 'out-r' : 'out-l');
+  S.anim = true; S.last = w.id;
+  send({ a: 'save', wish: { id: w.id, state } }, () => {
+    w.state = state;
+    if (state === ST.book && !w.num) w.num = nextNum();
+  });
+  setTimeout(() => { S.anim = false; render(); }, reducedMotion() ? 200 : 820);
+}
+
+const ACT = {
+  start() { store.set('noticed', '1'); go(queue().length ? 'review' : 'home'); },
+  home() { closeSheet(); go(homeView()); },
+  review() { go('review'); },
+  sign() { S.signedNow = false; go('sign'); },
+  async dosign(btn) {
+    btn.disabled = true; btn.textContent = 'Подписываем...';
+    const r = await send({ a: 'sign' });
+    if (r && r.ok) { S.signedNow = true; render(); }
+  },
+  add() {
+    if (inBook().length >= S.limit) { toast(ERR.limit); return; }
+    openForm(null);
+  },
+  open(btn) {
+    const w = byId(btn.dataset.id);
+    if (!w) return;
+    if (S.role === 'exec') openExec(w); else openForm(w);
+  },
+  close() { closeSheet(); if (S.view === 'review' && !queue().length) go('home'); },
+  restore(btn) {
+    const w = byId(btn.dataset.id);
+    if (!w) return;
+    if (inBook().length >= S.limit) { toast(ERR.limit); return; }
+    send({ a: 'save', wish: { id: w.id, state: ST.book } }, () => { w.state = ST.book; if (!w.num) w.num = nextNum(); });
+  },
+  dropone(btn) {
+    const w = byId(btn.dataset.id);
+    closeSheet();
+    if (!w) return;
+    send({ a: 'save', wish: { id: w.id, state: ST.drop } }, () => { w.state = ST.drop; w.ticket = false; });
+    toast('Запись списана. Вернуть ее можно в списке списанных.');
+  },
+  rkeep() { decide(ST.book); },
+  rdrop() { decide(ST.drop); },
+  redit() { const w = queue()[0]; if (w && !S.anim) openForm(w, true); },
+  rlater() {
+    const w = queue()[0];
+    if (!w || S.anim) return;
+    S.later = S.later.filter(id => id !== w.id).concat(w.id);
+    render();
+  },
+  rundo() {
+    const w = byId(S.last);
+    S.last = '';
+    if (!w) { render(); return; }
+    S.later = S.later.filter(id => id !== w.id);
+    send({ a: 'save', wish: { id: w.id, state: ST.review } }, () => { w.state = ST.review; w.ticket = false; });
+  },
+  hint() { S.hintIdx++; showHint(); },
+  filter(btn) { S.filter = btn.dataset.f; render(); },
+  async refresh() { if (await refresh()) toast('Данные обновлены.'); },
+  logout() { logout(); }
+};
+
+const FORM = {
+  pin(form) { login(digits(form.elements.pin.value)); },
+
+  async wish(form) {
+    const el = form.elements, id = form.dataset.id, keep = !!form.dataset.keep, msg = $('#fmsg');
+    const d = digits(el.price.value).slice(0, 9);
+    const wish = {
+      title: oneLine(el.title.value), section: new FormData(form).get('section') || '',
+      price: d === '' ? '' : Number(d), note: oneLine(el.note.value), ticket: el.ticket.checked
+    };
+    if (!wish.title) { msg.textContent = ERR.title; return; }
+    if (!wish.section) { msg.textContent = ERR.section; return; }
+    S.lastSection = wish.section;
+
+    if (id) {
+      const w = byId(id);
+      if (!w) { closeSheet(); return; }
+      const payload = Object.assign({ id }, wish);
+      if (keep) {
+        if (inBook().length >= S.limit) { msg.textContent = ERR.limit; return; }
+        payload.state = ST.book; S.last = id;
+      }
+      closeSheet();
+      send({ a: 'save', wish: payload }, () => {
+        Object.assign(w, wish);
+        if (keep) { w.state = ST.book; if (!w.num) w.num = nextNum(); }
+      });
+      toast(keep ? 'Запись изменена и оставлена в Книге.' : 'Запись сохранена.');
+      return;
+    }
+
+    const btn = $('button[type=submit]', form);
+    btn.disabled = true; btn.textContent = 'Вносим...';
+    const r = await send({ a: 'save', wish });
+    if (r && r.ok) {
+      addedSheet(r.wishes.reduce((a, b) => ((Number(b.num) || 0) > (Number(a.num) || 0) ? b : a)));
+    } else {
+      btn.disabled = false; btn.textContent = 'Внести в Книгу';
+      if (r) msg.textContent = ERR[r.err] || 'Запрос не принят.';
+    }
+  },
+
+  exec(form) {
+    const w = byId(form.dataset.id);
+    const work = new FormData(form).get('work') || '', execNote = oneLine(form.elements.execNote.value);
+    closeSheet();
+    if (!w) return;
+    send({ a: 'save', wish: { id: w.id, work, execNote } }, () => { w.work = work; w.execNote = execNote; });
+    toast('Сохранено.');
+  }
+};
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b || b.disabled) return;
+  const fn = ACT[b.dataset.act];
+  if (fn) fn(b);
+});
+document.addEventListener('submit', e => {
+  const f = e.target.closest('[data-form]');
+  if (!f) return;
+  e.preventDefault();
+  FORM[f.dataset.form](f);
+});
+document.addEventListener('input', e => {
+  if (e.target.name === 'price') e.target.value = group(digits(e.target.value).slice(0, 9));
+});
+document.addEventListener('change', e => {
+  if (e.target.name === 'section') { S.hintIdx = 0; showHint(); }
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && S.role && !pending && !S.anim && $('#sheet').hidden) refresh();
+});
+
+(async function boot() {
+  if (!API_URL) {
+    try { await loadScript('Code.gs'); await loadScript('mock.js'); } catch (err) { console.error(err); }
+  }
+  const pin = store.get('pin');
+  if (pin) await login(pin, true); else render();
+})();
+</script>
+</body>
+</html>
