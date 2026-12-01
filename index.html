@@ -126,7 +126,27 @@ textarea.i{resize:vertical;min-height:72px}
 .chips label span,.chip{display:block;padding:8px 12px;border:1px solid var(--line2);border-radius:3px;font-size:14px;line-height:1.2}
 .chips input:checked+span,.chip.on{background:var(--brass);border-color:var(--brass);color:#17302a;font-weight:700}
 .chips input:focus-visible+span{outline:2px solid var(--brass);outline-offset:2px}
-.filt{margin-top:20px}
+.tabs{display:flex;gap:24px;border-bottom:1px solid var(--line2);margin:-4px 0 18px}
+.tab{padding:6px 0 9px;font-weight:600;font-size:15px;color:var(--sage);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab.on{color:var(--brass);border-bottom-color:var(--brass)}
+.tools{display:grid;grid-template-columns:1fr;gap:8px;margin-top:24px}
+.tools.three{grid-template-columns:1fr 1fr 1fr}
+.tools span{display:block;font:400 11px/1.3 var(--mono);color:var(--sage);margin-bottom:5px}
+.tools select{width:100%;min-width:0;-webkit-appearance:none;appearance:none;color:var(--light);border:1px solid var(--line2);border-radius:3px;padding:9px 18px 9px 8px;font:500 16px/1.2 var(--sans);text-overflow:ellipsis;background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%23A9B7A2'/%3E%3C/svg%3E") no-repeat right 6px center}
+.tools option{background:#F3EEE3;color:#202B27}
+.secs{display:flex;gap:8px;overflow-x:auto;margin:14px -18px 0;padding:0 18px 4px;scrollbar-width:none}
+.secs::-webkit-scrollbar{display:none}
+.secs .chip{flex:none;white-space:nowrap}
+.secs+.sec{margin-top:18px}
+.rec .sx{display:block;font:400 11px/1.3 var(--mono);color:var(--sage);margin-top:3px}
+.sec.fresh{border:1px solid var(--brass);border-radius:3px;padding:14px 12px 8px;margin-top:22px}
+.sec.fresh h3{border-bottom-color:var(--line)}
+.sec.fresh .link{display:block;margin-left:auto}
+.newrow{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;border-bottom:1px solid var(--line)}
+.newrow .rec{border-bottom:0;grid-template-columns:40px 1fr}
+.newrow .rec .p{grid-column:2;margin-top:-4px}
+.btn.ok{width:auto;padding:9px 14px;background:var(--brass);border-color:var(--brass);color:#17302a;font-weight:700;font-size:14px}
+.tag.fresh{background:var(--brass);border-color:var(--brass);color:#17302a}
 .hint{font:italic 500 21px/1.2 var(--serif);color:var(--light);margin-top:16px}
 .tick{display:grid;grid-template-columns:24px 1fr;gap:12px;align-items:start;margin-top:20px;padding:12px;border:1px solid var(--brass);border-radius:3px}
 .tick input{width:22px;height:22px;accent-color:var(--brass);margin:1px 0 0}
@@ -178,6 +198,7 @@ const ERR = {
 const S = {
   pin: '', role: '', name: '', signed: '', limit: 100, tickets: 3, sections: [], wishes: [], log: [],
   view: 'gate', gateMsg: '', later: [], last: '', filter: 'book', anim: false, signedNow: false, hintIdx: 0, lastSection: '',
+  tab: 'book', sec: '', sort: 'num', budget: 'any',   // list controls: executor's tab, section, order, budget
   pic: { mode: 'none', data: '', had: false }   // picture being edited in the open form
 };
 const store = {
@@ -382,7 +403,8 @@ async function login(pin, silent) {
 }
 function logout() {
   store.del('pin');
-  Object.assign(S, { pin: '', role: '', wishes: [], log: [], gateMsg: '', later: [], last: '' });
+  Object.assign(S, { pin: '', role: '', wishes: [], log: [], gateMsg: '', later: [], last: '',
+    filter: 'book', tab: 'book', sec: '', sort: 'num', budget: 'any' });
   IMG.clear();
   closeSheet(); go('gate');
 }
@@ -391,6 +413,9 @@ function logout() {
 function render() {
   if (S.anim) return;
   $('#app').innerHTML = VIEW[S.view]();
+  // Keep the chosen section button in sight inside its horizontally scrolling row.
+  const row = $('.secs'), on = $('.secs .chip.on');
+  if (row && on) row.scrollLeft += on.getBoundingClientRect().left - row.getBoundingClientRect().left - 18;
 }
 function go(view) { S.view = view; render(); window.scrollTo(0, 0); }
 function openSheet(html) {
@@ -417,22 +442,62 @@ const foot = () => '<footer class="foot"><button class="link" data-act="refresh"
 const bar = share => `<div class="bar"><i style="width:${Math.max(0, Math.min(100, share * 100))}%"></i></div>`;
 const signedText = () => (S.signed ? 'подписан ' + day(S.signed) : 'не подписан');
 function tags(w) {
-  return (w.ticket ? '<i class="tag gold">Золотой билет</i>' : '')
+  return (isFresh(w) && w.ack === ACK.changed ? '<i class="tag fresh">Изменено</i>' : '')
+    + (w.ticket ? '<i class="tag gold">Золотой билет</i>' : '')
     + (w.work === WORK.accepted ? '<i class="tag">Принято в работу</i>' : '')
     + (w.work === WORK.done ? '<i class="tag done">Исполнено</i>' : '')
     + (w.image ? '<i class="tag">С картинкой</i>' : '');
 }
-function rec(w) {
+function rec(w, withSection) {
   const t = tags(w);
   const n = w.state === ST.book ? '№' + w.num : w.old !== '' ? '№' + w.old : '';
-  return `<button class="rec" data-act="open" data-id="${esc(w.id)}"><span class="n">${n}</span><span class="t">${esc(w.title)}${t ? `<span class="tg">${t}</span>` : ''}</span><span class="p">${money(w.price)}</span></button>`;
+  return `<button class="rec" data-act="open" data-id="${esc(w.id)}"><span class="n">${n}</span><span class="t">${esc(w.title)}${withSection ? `<span class="sx">${esc(w.section)}</span>` : ''}${t ? `<span class="tg">${t}</span>` : ''}</span><span class="p">${money(w.price)}</span></button>`;
 }
-function bySections(list) {
+// Total estimate of a list, e.g. "1 250 000 руб. и 3 бесц."
+function sumText(list) {
+  if (!list.length) return 'нет';
+  const priced = list.filter(w => w.price !== ''), free = list.length - priced.length;
+  if (!priced.length) return 'бесценно';
+  return group(priced.reduce((a, w) => a + Number(w.price), 0)) + '\u00a0руб.' + (free ? ` и ${free} бесц.` : '');
+}
+function bySections(list, sums) {
   const known = S.sections.map(s => s.name);
   const groups = S.sections.map(s => ({ name: s.name, items: list.filter(w => w.section === s.name) }));
   groups.push({ name: 'Без раздела', items: list.filter(w => !known.includes(w.section)) });
   return groups.filter(g => g.items.length)
-    .map(g => `<section class="sec"><h3>${esc(g.name)}<span>${g.items.length}</span></h3>${g.items.map(rec).join('')}</section>`).join('');
+    .map(g => `<section class="sec"><h3>${esc(g.name)}<span>${g.items.length}${sums ? ', ' + sumText(g.items) : ''}</span></h3>${g.items.map(w => rec(w)).join('')}</section>`).join('');
+}
+const SORTS = [['num', 'по порядку'], ['asc', 'от дешевых'], ['desc', 'от дорогих']];
+const BUDGETS = {
+  any: ['любой', () => true],
+  b5: ['до 5 000', p => p !== '' && p <= 5000],
+  b20: ['до 20 000', p => p !== '' && p <= 20000],
+  b100: ['до 100 000', p => p !== '' && p <= 100000],
+  more: ['от 100 000', p => p !== '' && p > 100000],
+  none: ['бесценно', p => p === '']
+};
+// Records without an estimate always go last, whichever way the prices are ordered.
+const byPrice = dir => (a, b) => (a.price === '') - (b.price === '')
+  || (dir === 'asc' ? a.price - b.price : b.price - a.price) || (Number(a.num) || 0) - (Number(b.num) || 0);
+const pick = (label, key, opts) => `<label><span>${label}</span><select data-set="${key}">${opts.map(([v, t]) => `<option value="${v}" ${S[key] === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+// Section buttons plus the list itself, narrowed and ordered by the controls.
+function listBlock(list, sums) {
+  const names = S.sections.map(x => x.name).filter(n => list.some(w => w.section === n));
+  const sec = names.includes(S.sec) ? S.sec : '';
+  const chip = (value, text, n) => `<button class="chip ${value === sec ? 'on' : ''}" data-act="sec" data-s="${esc(value)}">${esc(text)} ${n}</button>`;
+  const chips = names.length > 1
+    ? `<div class="secs">${chip('', 'Все', list.length)}${names.map(n => chip(n, n, list.filter(w => w.section === n).length)).join('')}</div>` : '';
+  const shown = sec ? list.filter(w => w.section === sec) : list;
+  if (!shown.length) return chips + '<p class="empty">Записей нет.</p>';
+  if (S.sort === 'num') return chips + bySections(shown, sums);
+  return chips + `<section class="sec">${shown.slice().sort(byPrice(S.sort)).map(w => rec(w, !sec)).join('')}</section>`;
+}
+const ACK = { seen: 'да', changed: 'изменено' };
+// Executor only: a record in the Book stays in the block on top until he presses OK on it.
+const isFresh = w => S.role === 'exec' && w.state === ST.book && w.ack !== ACK.seen;
+function ackRecords(ids) {
+  if (!ids.length) return;
+  send({ a: 'ack', ids }, () => { for (const id of ids) { const w = byId(id); if (w) w.ack = ACK.seen; } });
 }
 const cardTitle = w => (w.state === ST.book ? 'Запись №' + w.num : 'Прежняя Книга, запись №' + w.old);
 const execNoteHtml = w => (w.execNote ? `<p class="note">${esc(w.execNote)}</p><div class="who">пометка исполнителя</div>` : '');
@@ -475,7 +540,9 @@ const VIEW = {
       <div class="step"><span>Золотые билеты</span><b>выдано ${ticketsUsed()} из ${S.tickets}</b></div>
       <button class="step" data-act="sign"><span>Договор</span><b>${signedText()}</b></button>
     </section>
-    ${b.length ? bySections(b) : '<p class="empty">В Книге пока нет записей. Начните с ревизии прежней Книги или внесите первое желание.</p>'}
+    ${b.length
+      ? `${b.length > 1 ? `<div class="tools">${pick('Сортировка', 'sort', SORTS)}</div>` : ''}${listBlock(b, false)}`
+      : '<p class="empty">В Книге пока нет записей. Начните с ревизии прежней Книги или внесите первое желание.</p>'}
     ${dropped.length ? `<details class="dropped"><summary>Списанные записи: ${dropped.length}</summary>${dropped.map(w => `<div class="rec"><span class="n"></span><span class="t">${esc(w.title)}</span><button class="link" data-act="restore" data-id="${esc(w.id)}">Вернуть</button></div>`).join('')}</details>` : ''}
     ${foot()}
     <div class="dock"><button class="btn pri" data-act="add" ${full ? 'disabled' : ''}>${full ? 'В Книге нет свободных мест' : 'Внести желание'}</button></div></main>`;
@@ -538,25 +605,41 @@ const VIEW = {
   },
 
   exec: () => {
+    const tab = (key, text) => `<button class="tab ${S.tab === key ? 'on' : ''}" data-act="tab" data-t="${key}">${text}</button>`;
+    const tabs = `<nav class="tabs">${tab('book', 'Книга')}${tab('log', 'Журнал')}</nav>`;
+    if (S.tab === 'log') {
+      const log = S.log.slice().reverse().map(l => `<li><time>${esc(dayTime(l.when))}</time><span>${esc(l.who)}: ${esc(l.what)}${l.rec ? ' «' + esc(l.rec) + '»' : ''}</span></li>`).join('');
+      return `<main>${head('Кабинет исполнителя')}${tabs}
+      ${log ? `<ol class="log">${log}</ol><p class="empty">Здесь последние 40 действий. Полный журнал лежит в таблице.</p>` : '<p class="empty">Пока пусто.</p>'}
+      ${foot()}</main>`;
+    }
     const b = inBook();
+    // New and changed records wait on top, newest first, and join their sections only after OK.
+    const fresh = b.filter(isFresh).sort((x, y) => (x.updated < y.updated ? 1 : x.updated > y.updated ? -1 : y.num - x.num));
+    const seen = b.filter(w => !isFresh(w));
     const F = {
-      book: ['В Книге', b],
-      ticket: ['Билеты', b.filter(w => w.ticket)],
-      work: ['В работе', b.filter(w => w.work === WORK.accepted)],
-      done: ['Исполнено', b.filter(w => w.work === WORK.done)],
-      review: ['На ревизии', S.wishes.filter(w => w.state === ST.review)],
-      drop: ['Списано', S.wishes.filter(w => w.state === ST.drop)]
+      book: ['в Книге', seen],
+      ticket: ['билеты', seen.filter(w => w.ticket)],
+      work: ['в работе', seen.filter(w => w.work === WORK.accepted)],
+      done: ['исполнено', seen.filter(w => w.work === WORK.done)],
+      review: ['на ревизии', S.wishes.filter(w => w.state === ST.review)],
+      drop: ['списано', S.wishes.filter(w => w.state === ST.drop)]
     };
-    const list = F[S.filter][1];
-    const body = !list.length ? '<p class="empty">Записей нет.</p>'
-      : S.filter === 'book' ? bySections(list) : `<section class="sec">${list.map(rec).join('')}</section>`;
-    const log = S.log.slice().reverse().map(l => `<li><time>${esc(dayTime(l.when))}</time><span>${esc(l.who)}: ${esc(l.what)}${l.rec ? ' «' + esc(l.rec) + '»' : ''}</span></li>`).join('');
-    return `<main>${head('Кабинет исполнителя')}
+    const list = F[F[S.filter] ? S.filter : 'book'][1].filter(w => BUDGETS[S.budget][1](w.price));
+    const countSum = l => (l.length ? `${l.length} на ${sumText(l)}` : 'нет');
+    return `<main>${head('Кабинет исполнителя')}${tabs}
     <section><div class="cl"><span>В Книге Клиента</span><b>${b.length} из ${S.limit}</b></div>${bar(b.length / S.limit)}</section>
-    <section class="steps"><div class="step"><span>Договор</span><b>${signedText()}</b></div></section>
-    <div class="chips filt">${Object.keys(F).map(k => `<button class="chip ${k === S.filter ? 'on' : ''}" data-act="filter" data-f="${k}">${F[k][0]} ${F[k][1].length}</button>`).join('')}</div>
-    ${body}
-    <section class="sec"><h3>Журнал<span>последние действия</span></h3>${log ? `<ol class="log">${log}</ol>` : '<p class="empty">Пока пусто.</p>'}</section>
+    <section class="steps">
+      <div class="step"><span>Смета Книги</span><b>${sumText(b)}</b></div>
+      <div class="step"><span>В работе</span><b>${countSum(b.filter(w => w.work === WORK.accepted))}</b></div>
+      <div class="step"><span>Исполнено</span><b>${countSum(b.filter(w => w.work === WORK.done))}</b></div>
+      <div class="step"><span>Договор</span><b>${signedText()}</b></div>
+    </section>
+    ${fresh.length ? `<section class="sec fresh"><h3>Новые записи<span>${fresh.length}</span></h3>
+      ${fresh.map(w => `<div class="newrow">${rec(w, true)}<button class="btn ok" data-act="ack" data-id="${esc(w.id)}">ОК</button></div>`).join('')}
+      ${fresh.length > 1 ? '<button class="link" data-act="ackall">Принять все</button>' : ''}</section>` : ''}
+    <div class="tools three">${pick('Показать', 'filter', Object.keys(F).map(k => [k, `${F[k][0]} ${F[k][1].length}`]))}${pick('Бюджет', 'budget', Object.keys(BUDGETS).map(k => [k, BUDGETS[k][0]]))}${pick('Сортировка', 'sort', SORTS)}</div>
+    ${listBlock(list, true)}
     ${foot()}</main>`;
   }
 };
@@ -637,6 +720,7 @@ function openExec(w) {
       <div class="f"><span class="flab">Статус, виден Клиенту</span><div class="chips">${works.map(([v, t]) => `<label><input type="radio" name="work" value="${v}" ${w.work === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></div>
       <label class="f"><span>Пометка исполнителя, видна Клиенту</span><textarea class="i" name="execNote" maxlength="500" rows="3">${esc(w.execNote)}</textarea></label>
       <button class="btn pri" type="submit">Сохранить</button>
+      ${isFresh(w) ? `<button class="btn" style="margin-top:8px" type="button" data-act="ackclose" data-id="${esc(w.id)}">ОК, убрать из новых</button>` : ''}
       <button class="btn ghost" type="button" data-act="close">Отмена</button>
     </form>`);
   fillPics($('#sheet'));
@@ -711,7 +795,11 @@ const ACT = {
   hint() { S.hintIdx++; showHint(); },
   pickpic() { $('#picfile').click(); },
   droppic() { S.pic.mode = S.pic.had ? 'remove' : 'none'; S.pic.data = ''; renderPic(); },
-  filter(btn) { S.filter = btn.dataset.f; render(); },
+  tab(btn) { S.tab = btn.dataset.t; render(); window.scrollTo(0, 0); },
+  sec(btn) { S.sec = btn.dataset.s; render(); },
+  ack(btn) { ackRecords([btn.dataset.id]); },
+  ackall() { ackRecords(inBook().filter(isFresh).map(w => w.id)); },
+  ackclose(btn) { closeSheet(); ackRecords([btn.dataset.id]); },
   async refresh() { if (await refresh()) toast('Данные обновлены.'); },
   logout() { logout(); }
 };
@@ -794,6 +882,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.name === 'section') { S.hintIdx = 0; showHint(); }
+  if (e.target.dataset.set) { S[e.target.dataset.set] = e.target.value; render(); }
   if (e.target.id === 'picfile' && e.target.files[0]) pickedPic(e.target.files[0]);
 });
 document.addEventListener('visibilitychange', () => {
