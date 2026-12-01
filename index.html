@@ -160,6 +160,7 @@ textarea.i{resize:vertical;min-height:72px}
 .card .pic{background:#e9e2d2;margin:0 0 14px}
 #picbox .btn{font-weight:500}
 
+.back{display:block;margin:-8px 0 8px;padding:10px 0;font-size:14px}
 #toast{position:fixed;left:18px;right:18px;bottom:96px;max-width:424px;margin:0 auto;background:var(--paper);color:var(--ink);padding:12px 14px;border-radius:3px;border-left:3px solid var(--stamp);font-size:14px;z-index:20;box-shadow:0 8px 20px rgba(0,0,0,.4)}
 
 /* Must stay after the `font` shorthands above: the shorthand resets numeric variants. */
@@ -420,15 +421,28 @@ function render() {
 function go(view) { S.view = view; render(); window.scrollTo(0, 0); }
 function openSheet(html) {
   const el = $('#sheet');
-  el.innerHTML = `<div class="in">${html}</div>`;
+  el.innerHTML = `<div class="in"><button class="link back" data-act="close">← Назад</button>${html}</div>`;
   el.hidden = false; el.scrollTop = 0;
   document.body.classList.add('lock');
+  // One history entry per open card, so the phone's Back button closes the card instead of leaving the cabinet.
+  if (!(history.state && history.state.sheet)) history.pushState({ sheet: true }, '');
 }
-function closeSheet() {
+function closeSheet(fromHistory) {
   const el = $('#sheet');
+  if (el.hidden) return;
   el.hidden = true; el.innerHTML = '';
   document.body.classList.remove('lock');
+  if (!fromHistory && history.state && history.state.sheet) history.back();
 }
+// What the screen under a closed card has to do next.
+function afterSheet() {
+  if (S.view === 'review' && !queue().length) go('home');
+}
+window.addEventListener('popstate', () => {
+  if ($('#sheet').hidden) return;
+  closeSheet(true);
+  afterSheet();
+});
 let toastTimer;
 function toast(msg) {
   const el = $('#toast');
@@ -762,7 +776,7 @@ const ACT = {
     if (!w) return;
     if (S.role === 'exec') openExec(w); else openForm(w);
   },
-  close() { closeSheet(); if (S.view === 'review' && !queue().length) go('home'); },
+  close() { closeSheet(); afterSheet(); },
   restore(btn) {
     const w = byId(btn.dataset.id);
     if (!w) return;
