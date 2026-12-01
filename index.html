@@ -732,6 +732,7 @@ function openExec(w) {
     </article>
     <form data-form="exec" data-id="${esc(w.id)}">
       <div class="f"><span class="flab">Статус, виден Клиенту</span><div class="chips">${works.map(([v, t]) => `<label><input type="radio" name="work" value="${v}" ${w.work === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></div>
+      <label class="f"><span>Смета, руб. Видна Клиенту, пустое поле означает «бесценно»</span><input class="i" name="price" type="text" inputmode="numeric" autocomplete="off" value="${w.price !== '' ? group(w.price) : ''}"></label>
       <label class="f"><span>Пометка исполнителя, видна Клиенту</span><textarea class="i" name="execNote" maxlength="500" rows="3">${esc(w.execNote)}</textarea></label>
       <button class="btn pri" type="submit">Сохранить</button>
       ${isFresh(w) ? `<button class="btn" style="margin-top:8px" type="button" data-act="ackclose" data-id="${esc(w.id)}">ОК, убрать из новых</button>` : ''}
@@ -872,9 +873,10 @@ const FORM = {
   exec(form) {
     const w = byId(form.dataset.id);
     const work = new FormData(form).get('work') || '', execNote = oneLine(form.elements.execNote.value);
+    const d = digits(form.elements.price.value).slice(0, 9), price = d === '' ? '' : Number(d);
     closeSheet();
     if (!w) return;
-    send({ a: 'save', wish: { id: w.id, work, execNote } }, () => { w.work = work; w.execNote = execNote; });
+    send({ a: 'save', wish: { id: w.id, work, execNote, price } }, () => { w.work = work; w.execNote = execNote; w.price = price; });
     toast('Сохранено.');
   }
 };
