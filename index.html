@@ -126,6 +126,11 @@ textarea.i{resize:vertical;min-height:72px}
 .tick.off{border-color:var(--line2)}
 .tick.off b{color:var(--sage)}
 
+.pic{margin-top:4px;border-radius:3px;overflow:hidden;background:var(--paper);color:var(--muted);font:400 12px var(--mono);min-height:56px;display:flex;align-items:center;justify-content:center;text-align:center}
+.pic img{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain}
+.card .pic{background:#e9e2d2;margin:0 0 14px}
+#picbox .btn{font-weight:500}
+
 #toast{position:fixed;left:18px;right:18px;bottom:96px;max-width:424px;margin:0 auto;background:var(--paper);color:var(--ink);padding:12px 14px;border-radius:3px;border-left:3px solid var(--stamp);font-size:14px;z-index:20;box-shadow:0 8px 20px rgba(0,0,0,.4)}
 
 /* Must stay after the `font` shorthands above: the shorthand resets numeric variants. */
@@ -144,8 +149,10 @@ textarea.i{resize:vertical;min-height:72px}
 <noscript>Для работы кабинета нужен JavaScript.</noscript>
 <script>
 'use strict';
-// Registry endpoint (Google Apps Script web app). Empty value = local demo over Code.gs + mock.js.
+// Registry endpoint (Google Apps Script web app).
 const API_URL = 'https://script.google.com/macros/s/AKfycbytVDf23_gH4uf0tiQtkC7sqZoIpsIW10aDmBPvL1RIugkWoktcsmRAV1UwzGYrmHH9Gw/exec';
+// Local demo over Code.gs + mock.js: an empty API_URL, or http://localhost:.../?mock while developing.
+const MOCK = !API_URL || (['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('mock'));
 
 const ST = { review: 'На ревизии', book: 'В Книге', drop: 'Списано' };
 const WORK = { accepted: 'Принято в работу', done: 'Исполнено' };
@@ -155,11 +162,14 @@ const ERR = {
   title: 'Опишите желание.',
   section: 'Выберите раздел.',
   locked: 'Слишком много попыток входа. Повторите через 10 минут.',
+  image: 'Картинка слишком большая или в неподходящем формате.',
+  noimage: 'Картинка не найдена.',
   server: 'Реестр временно недоступен. Повторите позже.'
 };
 const S = {
   pin: '', role: '', name: '', signed: '', limit: 100, tickets: 3, sections: [], wishes: [], log: [],
-  view: 'gate', gateMsg: '', later: [], last: '', filter: 'book', anim: false, signedNow: false, hintIdx: 0, lastSection: ''
+  view: 'gate', gateMsg: '', later: [], last: '', filter: 'book', anim: false, signedNow: false, hintIdx: 0, lastSection: '',
+  pic: { mode: 'none', data: '', had: false }   // picture being edited in the open form
 };
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -186,6 +196,11 @@ function stamp(word, cls) {
 /* ---------- state ---------- */
 function applyState(r) {
   for (const k of ['role', 'name', 'signed', 'limit', 'tickets', 'sections', 'wishes', 'log']) S[k] = r[k];
+  for (const w of S.wishes) {
+    const e = IMG.get(w.id);
+    if (e && !w.image) IMG.delete(w.id);
+    else if (e && e.stamp === null) e.stamp = w.updated;
+  }
 }
 const byId = id => S.wishes.find(w => w.id === id);
 const inBook = () => S.wishes.filter(w => w.state === ST.book).sort((a, b) => a.num - b.num);
@@ -200,6 +215,99 @@ function queue() {
   return r.filter(w => !S.later.includes(w.id)).concat(S.later.map(id => r.find(w => w.id === id)).filter(Boolean));
 }
 
+/* ---------- pictures ---------- */
+const IMG_LIMIT = 340000;   // data URL length sent to the registry; the registry itself accepts up to 360000
+// wish id -> { data, stamp }. stamp is the record's `updated` value the picture belongs to; null = uploaded just now.
+const IMG = new Map();
+function cachedPic(w) {
+  const e = IMG.get(w.id);
+  return e && (e.stamp === null || e.stamp === w.updated) ? e.data : '';
+}
+async function loadPic(w) {
+  const hit = cachedPic(w);
+  if (hit) return hit;
+  const r = await call({ a: 'image', pin: S.pin, id: w.id });
+  if (!r.ok || !String(r.data).startsWith('data:image/')) throw new Error('picture is not available: ' + (r.err || 'bad data'));
+  IMG.set(w.id, { data: r.data, stamp: w.updated });
+  return r.data;
+}
+function showPic(slot, data) {
+  const img = new Image();
+  img.alt = 'Картинка к желанию';
+  img.src = data;
+  slot.textContent = '';
+  slot.appendChild(img);
+}
+// Fills every [data-pic] slot inside root with the picture of that record.
+function fillPics(root) {
+  root.querySelectorAll('[data-pic]').forEach(async slot => {
+    const w = byId(slot.dataset.pic);
+    if (!w || !w.image) { slot.hidden = true; return; }
+    slot.textContent = 'Загружаем картинку...';
+    try {
+      const data = await loadPic(w);
+      if (slot.isConnected) showPic(slot, data);
+    } catch (err) {
+      console.error(err);
+      if (slot.isConnected) slot.textContent = 'Картинка не загрузилась.';
+    }
+  });
+}
+// Scales a photo down in the browser until its JPEG data URL fits the registry limit.
+function shrink(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('cannot decode the picture')); };
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let side = 1280, quality = 0.82;
+      for (let i = 0; i < 10; i++) {
+        const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * k));
+        c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        const g = c.getContext('2d');
+        g.fillStyle = '#fff';   // JPEG has no transparency
+        g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(img, 0, 0, c.width, c.height);
+        const data = c.toDataURL('image/jpeg', quality);
+        if (data.length <= IMG_LIMIT) { resolve(data); return; }
+        if (quality > 0.6) quality -= 0.11; else side = Math.round(side * 0.8);
+      }
+      reject(new Error('the picture does not fit the size limit'));
+    };
+    img.src = url;
+  });
+}
+function sendPic(w, data) {
+  if (data) IMG.set(w.id, { data, stamp: null }); else IMG.delete(w.id);
+  return send({ a: 'setimage', id: w.id, data }, () => { w.image = !!data; });
+}
+function renderPic() {
+  const box = $('#picbox');
+  if (!box) return;
+  if (S.pic.mode === 'none' || S.pic.mode === 'remove') {
+    box.innerHTML = '<button type="button" class="btn" data-act="pickpic">Прикрепить картинку</button>';
+    return;
+  }
+  box.innerHTML = '<div class="pic" id="picview">Загружаем картинку...</div><div class="sub"><button type="button" class="link" data-act="pickpic">Заменить</button><button type="button" class="link" data-act="droppic">Убрать</button></div>';
+  if (S.pic.data) showPic($('#picview'), S.pic.data);
+}
+async function pickedPic(file) {
+  const msg = $('#fmsg');
+  if (msg) msg.textContent = '';
+  try {
+    const data = await shrink(file);
+    S.pic.mode = 'new'; S.pic.data = data;
+    renderPic();
+  } catch (err) {
+    console.error(err);
+    if (msg) msg.textContent = 'Не получилось прочитать картинку. Попробуйте другую.';
+  }
+  const input = $('#picfile');
+  if (input) input.value = '';
+}
+
 /* ---------- registry API ---------- */
 function loadScript(src) {
   return new Promise((resolve, reject) => {
@@ -209,7 +317,7 @@ function loadScript(src) {
   });
 }
 async function call(payload) {
-  if (!API_URL) {
+  if (MOCK) {
     if (!window.mockApi) throw new Error('registry is not connected');
     return window.mockApi(payload);
   }
@@ -266,6 +374,7 @@ async function login(pin, silent) {
 function logout() {
   store.del('pin');
   Object.assign(S, { pin: '', role: '', wishes: [], log: [], gateMsg: '', later: [], last: '' });
+  IMG.clear();
   closeSheet(); go('gate');
 }
 
@@ -301,7 +410,8 @@ const signedText = () => (S.signed ? 'подписан ' + day(S.signed) : 'не
 function tags(w) {
   return (w.ticket ? '<i class="tag gold">Золотой билет</i>' : '')
     + (w.work === WORK.accepted ? '<i class="tag">Принято в работу</i>' : '')
-    + (w.work === WORK.done ? '<i class="tag done">Исполнено</i>' : '');
+    + (w.work === WORK.done ? '<i class="tag done">Исполнено</i>' : '')
+    + (w.image ? '<i class="tag">С картинкой</i>' : '');
 }
 function rec(w) {
   const t = tags(w);
@@ -447,6 +557,7 @@ function openForm(w, keep) {
   const has = !!(w && w.ticket), free = S.tickets - ticketsUsed(), canTicket = has || free > 0;
   const sec = w ? w.section : S.lastSection || (S.sections[0] && S.sections[0].name);
   S.hintIdx = 0;
+  S.pic = w && w.image ? { mode: 'keep', data: cachedPic(w), had: true } : { mode: 'none', data: '', had: false };
   openSheet(`
     <header class="head"><div class="org">${w ? cardTitle(w) : 'Новая запись'}</div><h1 class="cab">${w ? 'Изменить запись' : 'Внести желание'}</h1></header>
     ${w && (w.work || w.execNote) ? `<article class="card mini">${w.work ? `<div class="row first"><span>Статус</span><b>${esc(w.work)}</b></div>` : ''}${execNoteHtml(w)}</article>` : ''}
@@ -456,6 +567,7 @@ function openForm(w, keep) {
       <label class="f"><span>Желание</span><textarea class="i" name="title" maxlength="200" rows="2">${w ? esc(w.title) : ''}</textarea></label>
       <label class="f"><span>Смета, руб. Пустое поле означает «бесценно»</span><input class="i" name="price" type="text" inputmode="numeric" autocomplete="off" value="${w && w.price !== '' ? group(w.price) : ''}"></label>
       <label class="f"><span>Пояснение для исполнителя, по желанию</span><textarea class="i" name="note" maxlength="500" rows="2">${w ? esc(w.note) : ''}</textarea></label>
+      <div class="f"><span class="flab">Картинка, по желанию</span><div id="picbox"></div><input type="file" id="picfile" accept="image/*" hidden></div>
       <label class="tick ${canTicket ? '' : 'off'}"><input type="checkbox" name="ticket" ${has ? 'checked' : ''} ${canTicket ? '' : 'disabled'}><span><b>Золотой билет</b><small>${canTicket ? `Отметка «хочу сильнее всего». Свободно билетов: ${free} из ${S.tickets}.` : 'Все три билета выданы. Чтобы переложить билет, снимите его с другой записи.'}</small></span></label>
       <p class="msg" role="alert" id="fmsg"></p>
       <button class="btn pri" type="submit">${w ? (keep ? 'Сохранить и оставить в Книге' : 'Сохранить') : 'Внести в Книгу'}</button>
@@ -463,6 +575,16 @@ function openForm(w, keep) {
       <button class="btn ghost" type="button" data-act="close">Отмена</button>
     </form>`);
   showHint();
+  renderPic();
+  if (S.pic.mode === 'keep' && !S.pic.data) {
+    const form = $('#sheet form');
+    loadPic(w).then(data => {
+      if (form.isConnected && S.pic.mode === 'keep') { S.pic.data = data; renderPic(); }
+    }).catch(err => {
+      console.error(err);
+      if (form.isConnected && S.pic.mode === 'keep') $('#picview').textContent = 'Картинка не загрузилась.';
+    });
+  }
 }
 function showHint() {
   const el = $('#hint');
@@ -479,12 +601,14 @@ function addedSheet(w) {
     <header class="head"><div class="org">Новая запись</div><h1 class="cab">Внесено в Книгу</h1></header>
     <article class="card">
       <div class="num">Запись №${esc(w.num)}</div><h2>${esc(w.title)}</h2>
+      ${w.image ? `<div class="pic" data-pic="${esc(w.id)}"></div>` : ''}
       <div class="row"><span>Смета</span><b>${money(w.price)}</b></div>
       <div class="row"><span>Раздел</span><b>${esc(w.section)}</b></div>
       <div class="row"><span>В Книге</span><b>${inBook().length} из ${S.limit}</b></div>
       ${stamp('Внесено', 'hit')}
     </article>
     <div class="acts two"><button class="btn" data-act="close">В кабинет</button><button class="btn pri" data-act="add">Внести еще</button></div>`);
+  fillPics($('#sheet'));
 }
 function openExec(w) {
   const works = [['', 'Без статуса'], [WORK.accepted, WORK.accepted], [WORK.done, WORK.done]];
@@ -492,6 +616,7 @@ function openExec(w) {
     <header class="head"><div class="org">${cardTitle(w)}</div><h1 class="cab">Карточка записи</h1></header>
     <article class="card">
       <h2>${esc(w.title)}</h2>
+      ${w.image ? `<div class="pic" data-pic="${esc(w.id)}"></div>` : ''}
       <div class="row"><span>Смета</span><b>${money(w.price)}</b></div>
       <div class="row"><span>Раздел</span><b>${esc(w.section)}</b></div>
       <div class="row"><span>Состояние</span><b>${esc(w.state)}</b></div>
@@ -505,6 +630,7 @@ function openExec(w) {
       <button class="btn pri" type="submit">Сохранить</button>
       <button class="btn ghost" type="button" data-act="close">Отмена</button>
     </form>`);
+  fillPics($('#sheet'));
 }
 
 /* ---------- actions ---------- */
@@ -574,6 +700,8 @@ const ACT = {
     send({ a: 'save', wish: { id: w.id, state: ST.review } }, () => { w.state = ST.review; w.ticket = false; });
   },
   hint() { S.hintIdx++; showHint(); },
+  pickpic() { $('#picfile').click(); },
+  droppic() { S.pic.mode = S.pic.had ? 'remove' : 'none'; S.pic.data = ''; renderPic(); },
   filter(btn) { S.filter = btn.dataset.f; render(); },
   async refresh() { if (await refresh()) toast('Данные обновлены.'); },
   logout() { logout(); }
@@ -606,6 +734,8 @@ const FORM = {
         Object.assign(w, wish);
         if (keep) { w.state = ST.book; if (!w.num) w.num = nextNum(); }
       });
+      if (S.pic.mode === 'new') sendPic(w, S.pic.data);
+      else if (S.pic.mode === 'remove') sendPic(w, '');
       toast(keep ? 'Запись изменена и оставлена в Книге.' : 'Запись сохранена.');
       return;
     }
@@ -614,7 +744,14 @@ const FORM = {
     btn.disabled = true; btn.textContent = 'Вносим...';
     const r = await send({ a: 'save', wish });
     if (r && r.ok) {
-      addedSheet(r.wishes.reduce((a, b) => ((Number(b.num) || 0) > (Number(a.num) || 0) ? b : a)));
+      let made = r.wishes.reduce((a, b) => ((Number(b.num) || 0) > (Number(a.num) || 0) ? b : a));
+      if (S.pic.mode === 'new') {
+        // The record exists already; the picture follows as a second request.
+        IMG.set(made.id, { data: S.pic.data, stamp: null });
+        const r2 = await send({ a: 'setimage', id: made.id, data: S.pic.data });
+        if (r2 && r2.ok) made = r2.wishes.find(x => x.id === made.id) || made; else IMG.delete(made.id);
+      }
+      addedSheet(made);
     } else {
       btn.disabled = false; btn.textContent = 'Внести в Книгу';
       if (r) msg.textContent = ERR[r.err] || 'Запрос не принят.';
@@ -648,13 +785,14 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.name === 'section') { S.hintIdx = 0; showHint(); }
+  if (e.target.id === 'picfile' && e.target.files[0]) pickedPic(e.target.files[0]);
 });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && S.role && !pending && !S.anim && $('#sheet').hidden) refresh();
 });
 
 (async function boot() {
-  if (!API_URL) {
+  if (MOCK) {
     try { await loadScript('Code.gs'); await loadScript('mock.js'); } catch (err) { console.error(err); }
   }
   const pin = store.get('pin');
